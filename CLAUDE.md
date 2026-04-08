@@ -8,11 +8,17 @@ This is a research project investigating whether Topological Data Analysis (TDA)
 
 The **ultimate goal** is to apply this approach to transformer-based models (or similarly capable architectures) that are currently state-of-the-art on NLP tasks. The aim is not to build a toy model, but to demonstrate that TDA-based pruning can meaningfully speed up a strong, production-quality NLP model with minimal accuracy loss.
 
+## Current Setup
+
+- **Dataset:** AG News (4-class topic classification, 120K train / 7.6K test)
+- **Encoding:** Pretrained sentence embeddings via `all-MiniLM-L6-v2` (384d, frozen). Used only for TDA pruning decisions — the downstream model trains on raw text independently.
+- **Model:** Small custom transformer encoder (2–4 layers) trained from scratch on classification.
+
 ## Four Research Axes
 
-1. **Encoding strategy** — Determine the best unit of language to embed: subword tokens, full words, or sentences/passages.
+1. **Encoding strategy** *(current: sentence embeddings)* — Pretrained sentence embeddings via `all-MiniLM-L6-v2`. Alternatives to explore: Word2Vec/GloVe (static word embeddings, mean-pooled per sentence — faster but no contextual awareness), or learned subword embeddings (BPE tokenization with a trained embedding layer — no pretrained semantics at the TDA stage).
 2. **Topological representation** — Compare simplicial complex constructions (Vietoris-Rips, Čech, etc.) for which best captures semantic structure while enabling useful pruning.
-3. **Model selection** — Identify a realistic model to train given non-LLM compute constraints (e.g., small transformer, LSTM, MLP on embeddings).
+3. **Model selection** *(current: small custom transformer)* — Small custom transformer encoder trained from scratch. Alternatives to explore: fine-tuned DistilBERT/BERT-tiny (pretrained, stronger baseline but muddies the from-scratch narrative), LSTM, or MLP on frozen embeddings.
 4. **Evaluation metrics** — Define metrics to fairly compare a topology-pruned model against a full-data baseline (accuracy, F1, perplexity, inference time, training time, etc.).
 
 ## Workflow
@@ -34,6 +40,7 @@ encode language → build simplicial complex → prune redundant points → trai
 ## Key Libraries
 
 - TDA: `giotto-tda`, `ripser`, or `gudhi` for complex construction and persistent homology
-- Embeddings: `sentence-transformers`, `gensim`, or HuggingFace `transformers`
+- Embeddings: `sentence-transformers` (primary), `gensim` (for Word2Vec/GloVe if exploring alternatives)
 - Modeling: `torch`, `scikit-learn`
-- Data: `datasets` (HuggingFace) or standard NLP benchmarks
+- Data: `datasets` (HuggingFace), `pandas`
+- Core: `numpy`
