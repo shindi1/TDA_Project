@@ -12,7 +12,8 @@ The **ultimate goal** is to apply this approach to transformer-based models (or 
 
 - **Dataset:** AG News (4-class topic classification, 120K train / 7.6K test)
 - **Encoding:** Pretrained sentence embeddings via `all-MiniLM-L6-v2` (384d, frozen). Used only for TDA pruning decisions — the downstream model trains on raw text independently.
-- **Model:** Small custom transformer encoder (2–4 layers) trained from scratch on classification.
+- **Tokenizer:** Word-level, built from training data, `MIN_FREQ=2`, `MAX_LEN=128`. Includes light text cleaning (HTML entity stripping, backslash removal, lowercasing).
+- **Baseline model:** `BaselineTransformer` — 2-layer transformer encoder, 4 heads, 128d model, 256d FFN, sinusoidal positional encoding, mean pooling, 4-class linear head. Trained from scratch with Adam (lr=1e-3). Expected test accuracy ~89–91% on full AG News.
 
 ## Four Research Axes
 
