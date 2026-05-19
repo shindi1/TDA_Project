@@ -4,16 +4,39 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Goal
 
-This is a research project investigating whether Topological Data Analysis (TDA) can improve the computational efficiency of language models without significantly sacrificing accuracy. The core idea is to embed language data, construct a simplicial complex (e.g., Vietoris-Rips or Čech) over those embeddings, prune topologically redundant points, and train a downstream model on the pruned representation — then compare it against a baseline trained on the full data.
+This is a research project investigating whether Topological Data Analysis (TDA) can improve the computational efficiency of machine learning models without significantly sacrificing accuracy. The core idea is to embed data, construct a simplicial complex (e.g., Vietoris-Rips or Čech) over those embeddings, prune topologically redundant points, and train a downstream model on the pruned representation — then compare it against a baseline trained on the full data.
 
-The **ultimate goal** is to apply this approach to transformer-based models (or similarly capable architectures) that are currently state-of-the-art on NLP tasks. The aim is not to build a toy model, but to demonstrate that TDA-based pruning can meaningfully speed up a strong, production-quality NLP model with minimal accuracy loss.
+The approach is applied across two domains:
+- **NLP** — transformer-based text classification (AG News)
+- **Image** — CNN-based image classification (MNIST, CIFAR-10)
 
-## Current Setup
+The **ultimate goal** is to demonstrate that TDA-based pruning can meaningfully speed up strong models with minimal accuracy loss, across different data modalities.
+
+## Repository Structure
+
+```
+data/           Dataset stubs and TDA-pruned CSVs
+  ag_news/        full/ (HuggingFace) + pruned/retained_<fraction>/train.csv
+  mnist/          full/ (torchvision) + pruned/ (empty until pipeline runs)
+  cifar10/        full/ (torchvision) + pruned/ (empty until pipeline runs)
+models/         Model definitions
+  transformer.py  BaselineTransformer, build_vocab, AGNewsDataset, TextDataset
+  cnn.py          BaseCNN stub (in progress)
+notebooks/      Reference notebook (TDA_Project.ipynb) — do not edit directly
+scripts/
+  topology_reduction.py   TDA pruning pipeline
+  run_experiment.py       Train a model on a given data file, print metrics (stub)
+  generate_results.py     Sweep retained_* folders, output table + plot (stub)
+results/        Output from generate_results.py (CSV tables, PNG plots)
+```
+
+## Current Setup (NLP — AG News)
 
 - **Dataset:** AG News (4-class topic classification, 120K train / 7.6K test)
 - **Encoding:** Pretrained sentence embeddings via `all-MiniLM-L6-v2` (384d, frozen). Used only for TDA pruning decisions — the downstream model trains on raw text independently.
 - **Tokenizer:** Word-level, built from training data, `MIN_FREQ=2`, `MAX_LEN=128`. Includes light text cleaning (HTML entity stripping, backslash removal, lowercasing).
-- **Baseline model:** `BaselineTransformer` — 2-layer transformer encoder, 4 heads, 128d model, 256d FFN, sinusoidal positional encoding, mean pooling, 4-class linear head. Trained from scratch with Adam (lr=1e-3).
+- **Baseline model:** `BaselineTransformer` (`models/transformer.py`) — 2-layer transformer encoder, 4 heads, 128d model, 256d FFN, sinusoidal positional encoding, mean pooling, 4-class linear head. Trained from scratch with Adam (lr=1e-3).
+- **Pruned datasets available:** `retained_0.05`, `retained_0.10`, `retained_0.20` under `data/ag_news/pruned/`.
 - **Baseline results (M2 CPU, 5 epochs, batch size 128):**
 
 | Epoch | Train Loss | Test Acc |
@@ -30,7 +53,7 @@ The **ultimate goal** is to apply this approach to transformer-based models (or 
 
 1. **Encoding strategy** *(current: sentence embeddings)* — Pretrained sentence embeddings via `all-MiniLM-L6-v2`. Alternatives to explore: Word2Vec/GloVe (static word embeddings, mean-pooled per sentence — faster but no contextual awareness), or learned subword embeddings (BPE tokenization with a trained embedding layer — no pretrained semantics at the TDA stage).
 2. **Topological representation** — Compare simplicial complex constructions (Vietoris-Rips, Čech, etc.) for which best captures semantic structure while enabling useful pruning.
-3. **Model selection** *(current: small custom transformer)* — Small custom transformer encoder trained from scratch. Alternatives to explore: fine-tuned DistilBERT/BERT-tiny (pretrained, stronger baseline but muddies the from-scratch narrative), LSTM, or MLP on frozen embeddings.
+3. **Model selection** *(current: small custom transformer for NLP; CNN for images)* — Small custom transformer encoder trained from scratch for text. CNN (`models/cnn.py`) for MNIST and CIFAR-10. Alternatives to explore: fine-tuned DistilBERT/BERT-tiny, LSTM, or MLP on frozen embeddings.
 4. **Evaluation metrics** — Formalized below. The primary metric is AUC over a k sweep; secondary metrics are available for comparison tables.
 
 ### Pruning Fraction (k_r)
@@ -67,13 +90,18 @@ Plot the curve and compute the area under it. A high AUC means the topology mode
 ## Workflow
 
 ```
-encode language → build simplicial complex → prune redundant points → train model → evaluate vs. baseline
+encode data → build simplicial complex → prune redundant points → train model → evaluate vs. baseline
 ```
+
+Concretely:
+1. `scripts/topology_reduction.py` — run TDA pruning, outputs `data/<dataset>/pruned/retained_<k>/train.csv`
+2. `scripts/run_experiment.py` — train a model on a given CSV, print per-epoch metrics
+3. `scripts/generate_results.py` — sweep all retention levels, write `results/metrics_table.csv` + `results/acc_vs_retention.png`
 
 ## Development Phases
 
-1. **Notebook phase** (`TDA_Project.ipynb`) — EDA, single runs, and quick model tests. Iterate here until results look promising.
-2. **Script phase** (future `tda_grid_search.py`) — Once the notebook approach is validated, convert it into a structured `.py` script with grid search over hyperparameters, designed for submission to remote GPU clusters.
+1. **Notebook phase** *(complete)* — `notebooks/TDA_Project.ipynb` contains reference runs for AG News baseline, 10% TDA-pruned model, and random-20% comparison. Do not edit; treat as a reference.
+2. **Script phase** *(in progress)* — `run_experiment.py` and `generate_results.py` are stubs. Goal: full k-sweep automation ready for submission to remote GPU clusters.
 
 ## Git Workflow
 
@@ -85,5 +113,5 @@ encode language → build simplicial complex → prune redundant points → trai
 - TDA: `giotto-tda`, `ripser`, or `gudhi` for complex construction and persistent homology
 - Embeddings: `sentence-transformers` (primary), `gensim` (for Word2Vec/GloVe if exploring alternatives)
 - Modeling: `torch`, `scikit-learn`
-- Data: `datasets` (HuggingFace), `pandas`
+- Data: `datasets` (HuggingFace for AG News), `torchvision` (MNIST, CIFAR-10), `pandas`
 - Core: `numpy`
