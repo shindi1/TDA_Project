@@ -23,6 +23,10 @@ import os
 import sys
 import time
 
+# Required before torch is used on MPS: some transformer ops (nested-tensor mask)
+# are not yet implemented on MPS and must fall back to CPU.
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+
 import numpy as np
 import pandas as pd
 import torch
@@ -73,14 +77,15 @@ def _eval_epoch(model, loader, device):
 
 
 def run_ag_news(
-    data_path: str,
+    data_path: str | None,
     epochs: int = 5,
     batch_size: int = 128,
     lr: float = 1e-3,
     seed: int = 42,
     verbose: bool = True,
 ) -> dict:
-    """Train BaselineTransformer on an AG News text CSV. Returns final metrics."""
+    """Train BaselineTransformer on an AG News text CSV.
+    Pass data_path=None to train on the full dataset (baseline run)."""
     from datasets import load_dataset as hf_load
     from models.transformer import (
         AGNewsDataset,
@@ -96,13 +101,29 @@ def run_ag_news(
         print("Loading AG News dataset...", flush=True)
     ds = hf_load("sh0416/ag_news")
 
-    vocab = build_vocab(ds["train"])
+    def _hf_to_text(ex):
+        if "title" in ex and "description" in ex:
+            return f"{ex['title']} {ex['description']}"
+        return str(ex.get("text", " ".join(v for k, v in ex.items()
+                                           if k != "label" and isinstance(v, str))))
 
-    df = pd.read_csv(data_path)
-    train_ds = TextDataset(df["text"].tolist(), df["label"].tolist(), vocab)
+    # Normalise raw HF examples to {"text": ..., "label": ...} for build_vocab / AGNewsDataset.
+    full_train = [{"text": _hf_to_text(ex), "label": ex["label"]} for ex in ds["train"]]
+    full_test  = [{"text": _hf_to_text(ex), "label": ex["label"]} for ex in ds["test"]]
+
+    vocab = build_vocab(full_train)
+
+    if data_path is None:
+        # Baseline: train on entire dataset.
+        train_ds = AGNewsDataset(full_train, vocab)
+        n_train = len(full_train)
+    else:
+        df = pd.read_csv(data_path)
+        train_ds = TextDataset(df["text"].tolist(), df["label"].tolist(), vocab)
+        n_train = len(df)
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
 
-    test_ds = AGNewsDataset(ds["test"], vocab)
+    test_ds = AGNewsDataset(full_test, vocab)
     test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False)
 
     model = BaselineTransformer(vocab_size=len(vocab)).to(device)
@@ -126,11 +147,11 @@ def run_ag_news(
                   flush=True)
 
     return {"history": history, "final_test_acc": history[-1]["test_acc"],
-            "n_train": len(df), "total_time_s": sum(r["time_s"] for r in history)}
+            "n_train": n_train, "total_time_s": sum(r["time_s"] for r in history)}
 
 
 def run_cnn(
-    data_path: str,
+    data_path: str | None,
     dataset: str,
     epochs: int = 10,
     batch_size: int = 128,
@@ -138,7 +159,8 @@ def run_cnn(
     seed: int = 42,
     verbose: bool = True,
 ) -> dict:
-    """Train BaseCNN on MNIST or CIFAR-10 using a torchvision Subset. Returns final metrics."""
+    """Train BaseCNN on MNIST or CIFAR-10.
+    Pass data_path=None to train on the full dataset (baseline run)."""
     import torchvision
     import torchvision.transforms as T
 
@@ -171,9 +193,15 @@ def run_cnn(
     else:
         raise ValueError(f"Unknown image dataset: {dataset}")
 
-    df = pd.read_csv(data_path)
-    indices = df["idx"].tolist()
-    train_loader = DataLoader(Subset(full_train, indices), batch_size=batch_size, shuffle=True)
+    if data_path is None:
+        # Baseline: train on entire dataset.
+        train_loader = DataLoader(full_train, batch_size=batch_size, shuffle=True)
+        n_train = len(full_train)
+    else:
+        df = pd.read_csv(data_path)
+        indices = df["idx"].tolist()
+        train_loader = DataLoader(Subset(full_train, indices), batch_size=batch_size, shuffle=True)
+        n_train = len(df)
     test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False)
 
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
@@ -196,12 +224,25 @@ def run_cnn(
                   flush=True)
 
     return {"history": history, "final_test_acc": history[-1]["test_acc"],
-            "n_train": len(df), "total_time_s": sum(r["time_s"] for r in history)}
+            "n_train": n_train, "total_time_s": sum(r["time_s"] for r in history)}
+
+
+def run_baseline(
+    dataset: str,
+    epochs: int | None = None,
+    batch_size: int = 128,
+    lr: float = 1e-3,
+    seed: int = 42,
+    verbose: bool = True,
+) -> dict:
+    """Train on the full dataset to establish baseline accuracy."""
+    return run_experiment(dataset, data_path=None, epochs=epochs,
+                          batch_size=batch_size, lr=lr, seed=seed, verbose=verbose)
 
 
 def run_experiment(
     dataset: str,
-    data_path: str,
+    data_path: str | None,
     epochs: int | None = None,
     batch_size: int = 128,
     lr: float = 1e-3,

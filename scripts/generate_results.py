@@ -55,8 +55,9 @@ def main():
         "--data-dir", default=None,
         help="Directory containing retained_* subdirs. Defaults to data/<dataset>/pruned",
     )
-    parser.add_argument("--baseline-acc", type=float, required=True,
-                        help="Accuracy of a model trained on the full dataset")
+    parser.add_argument("--baseline-acc", type=float, default=None,
+                        help="Accuracy of a model trained on the full dataset. "
+                             "If omitted, a baseline run is trained automatically.")
     parser.add_argument("--epochs", type=int, default=None,
                         help="Training epochs per run (uses run_experiment defaults if omitted)")
     parser.add_argument("--batch-size", type=int, default=128)
@@ -66,11 +67,27 @@ def main():
                         help="Output directory. Defaults to results/<dataset>")
     args = parser.parse_args()
 
-    from run_experiment import run_experiment  # noqa: PLC0415
+    from run_experiment import run_baseline, run_experiment  # noqa: PLC0415
 
     data_dir = Path(args.data_dir or os.path.join("data", args.dataset, "pruned"))
     out_dir = Path(args.out_dir or os.path.join("results", args.dataset))
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    baseline_acc = args.baseline_acc
+    if baseline_acc is None:
+        print("\n" + "=" * 60)
+        print("No --baseline-acc provided — training baseline on full dataset")
+        print("=" * 60)
+        baseline_result = run_baseline(
+            dataset=args.dataset,
+            epochs=args.epochs,
+            batch_size=args.batch_size,
+            lr=args.lr,
+            seed=args.seed,
+            verbose=True,
+        )
+        baseline_acc = baseline_result["final_test_acc"]
+        print(f"\nBaseline accuracy: {baseline_acc:.4f}")
 
     n_total = TRAIN_SIZES[args.dataset]
 
@@ -109,7 +126,7 @@ def main():
         )
         tda_acc = tda_result["final_test_acc"]
         tda_time = tda_result["total_time_s"]
-        tda_m = compute_metrics(tda_acc, args.baseline_acc, n_kept, n_total)
+        tda_m = compute_metrics(tda_acc, baseline_acc, n_kept, n_total)
 
         rand_acc, rand_time = float("nan"), float("nan")
         rand_m = {k: float("nan") for k in tda_m}
@@ -129,7 +146,7 @@ def main():
             )
             rand_acc = rand_result["final_test_acc"]
             rand_time = rand_result["total_time_s"]
-            rand_m = compute_metrics(rand_acc, args.baseline_acc, n_kept_rand, n_total)
+            rand_m = compute_metrics(rand_acc, baseline_acc, n_kept_rand, n_total)
 
         rows.append(dict(
             keep_fraction=frac,
@@ -154,7 +171,7 @@ def main():
     print(table.to_string(index=False))
 
     # --- Plot ---
-    _plot(table, args.baseline_acc, out_dir, args.dataset)
+    _plot(table, baseline_acc, out_dir, args.dataset)
 
 
 def _plot(table: pd.DataFrame, baseline_acc: float, out_dir: Path, dataset: str) -> None:
