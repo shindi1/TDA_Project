@@ -1,0 +1,76 @@
+
+============================================================
+Fraction 0.05 | TDA (data/ag_news/pruned/retained_0.05/train.csv)
+============================================================
+Loading AG News dataset...
+epoch,train_loss,train_acc,test_acc,time_s
+/Users/samuelshindich/anaconda3/lib/python3.11/site-packages/torch/nn/modules/transformer.py:467: UserWarning: The operator 'aten::_nested_tensor_from_mask_left_aligned' is not currently supported on the MPS backend and will fall back to run on the CPU. This may have performance implications. (Triggered internally at /Users/runner/work/pytorch/pytorch/pytorch/aten/src/ATen/mps/MPSFallback.mm:15.)
+  ) and not torch._nested_tensor_from_mask_left_aligned(
+1,0.7453,0.3628,0.5363,3.8
+2,0.4587,0.5475,0.6111,3.2
+3,0.2997,0.6198,0.6122,3.2
+4,0.2137,0.6612,0.6449,3.2
+5,0.1360,0.6868,0.6416,3.2
+
+============================================================
+Fraction 0.05 | Random (data/ag_news/pruned/retained_0.05/train_random.csv)
+============================================================
+Loading AG News dataset...
+epoch,train_loss,train_acc,test_acc,time_s
+1,0.7728,0.3608,0.5136,3.2
+2,0.4389,0.5880,0.6079,3.2
+3,0.2996,0.6465,0.6362,3.2
+4,0.2097,0.6838,0.6312,3.2
+5,0.1603,0.7040,0.6399,3.3
+
+============================================================
+Fraction 0.1 | TDA (data/ag_news/pruned/retained_0.1/train.csv)
+============================================================
+Loading AG News dataset...
+epoch,train_loss,train_acc,test_acc,time_s
+1,0.5950,0.4728,0.5951,5.7
+2,0.2939,0.6417,0.6428,5.6
+3,0.2108,0.6795,0.6674,5.6
+4,0.1535,0.7013,0.6646,5.6
+5,0.1121,0.7177,0.6720,5.6
+
+============================================================
+Fraction 0.1 | Random (data/ag_news/pruned/retained_0.1/train_random.csv)
+============================================================
+Loading AG News dataset...
+epoch,train_loss,train_acc,test_acc,time_s
+1,0.6149,0.4659,0.5892,5.6
+2,0.3181,0.6386,0.6297,5.6
+3,0.2231,0.6789,0.6632,5.7
+4,0.1599,0.7007,0.6717,5.7
+5,0.1170,0.7188,0.6713,5.7
+
+============================================================
+Fraction 0.2 | TDA (data/ag_news/pruned/retained_0.2/train.csv)
+============================================================
+Loading AG News dataset...
+epoch,train_loss,train_acc,test_acc,time_s
+1,0.4863,0.5330,0.6539,10.7
+2,0.2345,0.6622,0.6786,10.5
+3,0.1584,0.6917,0.6854,10.5
+4,0.1195,0.7060,0.6899,10.5
+5,0.0926,0.7155,0.6851,10.5
+
+============================================================
+Fraction 0.2 | Random (data/ag_news/pruned/retained_0.2/train_random.csv)
+============================================================
+Loading AG News dataset...
+epoch,train_loss,train_acc,test_acc,time_s
+1,0.4870,0.5373,0.6512,10.5
+2,0.2284,0.6685,0.6789,10.5
+3,0.1665,0.6938,0.6863,10.5
+4,0.1225,0.7100,0.6908,10.5
+5,0.0929,0.7210,0.6897,10.5
+
+Metrics table saved to results/ag_news/metrics_table.csv
+ keep_fraction  n_kept  k_r  tda_test_acc  tda_acc_ratio  tda_harmonic_mean  tda_penalty  tda_train_time_s  random_test_acc  random_acc_ratio  random_harmonic_mean  random_penalty  random_train_time_s
+          0.05    6000 0.05      0.641579       0.701486           0.807045     0.287391         16.634419         0.639868          0.699616              0.805806        0.289191            16.184701
+          0.10   12000 0.10      0.671974       0.734719           0.809004     0.269585         28.242155         0.671316          0.733999              0.808568        0.270316            28.237270
+          0.20   24000 0.20      0.685132       0.749105           0.773717     0.286836         52.703754         0.689737          0.754140              0.776394        0.281079            52.494949
+Plot saved to results/ag_news/acc_vs_retention.png
+TDA AUC: -0.8097 | Random AUC: -0.8119

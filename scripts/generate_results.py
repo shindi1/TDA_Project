@@ -188,10 +188,12 @@ def _plot(table: pd.DataFrame, baseline_acc: float, out_dir: Path, dataset: str)
     tda_ratio = table["tda_acc_ratio"].to_numpy()
     rand_ratio = table["random_acc_ratio"].to_numpy()
 
-    # Prepend the baseline point (k_r=1, ratio=1) for AUC calculation.
-    k_all = np.concatenate([[1.0], k_r[::-1]])
-    tda_all = np.concatenate([[1.0], tda_ratio[::-1]])
-    rand_all = np.concatenate([[1.0], rand_ratio[::-1]])
+    # Append the baseline point (k_r=1, ratio=1) and sort ascending for correct AUC.
+    k_all = np.concatenate([k_r, [1.0]])
+    tda_all = np.concatenate([tda_ratio, [1.0]])
+    rand_all = np.concatenate([rand_ratio, [1.0]])
+    order = np.argsort(k_all)
+    k_all, tda_all, rand_all = k_all[order], tda_all[order], rand_all[order]
 
     tda_auc = float(np.trapz(tda_all, k_all)) if len(k_all) > 1 else float("nan")
     rand_auc = float(np.trapz(rand_all, k_all)) if len(k_all) > 1 else float("nan")
